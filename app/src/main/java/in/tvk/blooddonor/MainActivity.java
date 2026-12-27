@@ -1,54 +1,155 @@
 package in.tvk.blooddonor;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.WebChromeClient;
-import android.content.Intent;
-import android.net.Uri;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
-import android.widget.FrameLayout;
-import android.widget.TextView;
 import android.widget.Button;
-import android.graphics.Color;
-import android.view.Gravity;
-import android.view.KeyEvent;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL =
         "https://tvkitwingtiruchengode-glitch.github.io/tvk-blood-donor-app/";
+    private static final int COLOR_STATUS_BAR = Color.parseColor("#5E0014");
+    private static final int COLOR_MAROON = Color.parseColor("#8A0420");
+    private static final int COLOR_BG = Color.parseColor("#F4F5F7");
 
+    private LinearLayout root;
+    private View statusBarSpacer;
+    private View navBarSpacer;
+    private FrameLayout contentFrame;
     private WebView webView;
-    private FrameLayout root;
     private View errorView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_STATUS_BAR);
+
+        statusBarSpacer = new View(this);
+        statusBarSpacer.setBackgroundColor(COLOR_STATUS_BAR);
+        root.addView(statusBarSpacer, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0
+        ));
+
+        contentFrame = new FrameLayout(this);
+        contentFrame.setBackgroundColor(COLOR_BG);
+        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        );
+        root.addView(contentFrame, contentParams);
 
         webView = new WebView(this);
-        root.addView(webView, new FrameLayout.LayoutParams(
+        webView.setBackgroundColor(COLOR_BG);
+        contentFrame.addView(webView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
+        navBarSpacer = new View(this);
+        navBarSpacer.setBackgroundColor(Color.WHITE);
+        root.addView(navBarSpacer, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0
+        ));
+
         configureWebView();
         setContentView(root);
+        configureSystemBars();
+        applyWindowInsets();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
+            // Clear stale cached web UI on fresh app launch so website updates appear right away.
+            webView.clearCache(true);
             loadHome();
         }
+    }
+
+    private void configureSystemBars() {
+        getWindow().setStatusBarColor(COLOR_STATUS_BAR);
+        getWindow().setNavigationBarColor(Color.WHITE);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+    }
+
+    private void applyWindowInsets() {
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top;
+            int bottom;
+            int left;
+            int right;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() |
+                        WindowInsets.Type.displayCutout() |
+                        WindowInsets.Type.ime()
+                );
+                top = bars.top;
+                bottom = bars.bottom;
+                left = bars.left;
+                right = bars.right;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft();
+                right = insets.getSystemWindowInsetRight();
+            }
+
+            LinearLayout.LayoutParams topParams =
+                (LinearLayout.LayoutParams) statusBarSpacer.getLayoutParams();
+            if (topParams.height != top) {
+                topParams.height = top;
+                statusBarSpacer.setLayoutParams(topParams);
+            }
+
+            LinearLayout.LayoutParams bottomParams =
+                (LinearLayout.LayoutParams) navBarSpacer.getLayoutParams();
+            if (bottomParams.height != bottom) {
+                bottomParams.height = bottom;
+                navBarSpacer.setLayoutParams(bottomParams);
+            }
+
+            contentFrame.setPadding(left, 0, right, 0);
+            return insets;
+        });
+        root.requestApplyInsets();
     }
 
     private void configureWebView() {
@@ -57,6 +158,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setLoadsImagesAutomatically(true);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -84,7 +186,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view,
-                    android.webkit.WebResourceRequest request,
+                    WebResourceRequest request,
                     android.webkit.WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) showError();
@@ -122,7 +224,10 @@ public class MainActivity extends Activity {
             showError();
             return;
         }
-        webView.loadUrl(HOME_URL);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        headers.put("Pragma", "no-cache");
+        webView.loadUrl(HOME_URL, headers);
     }
 
     private boolean hasInternet() {
@@ -145,27 +250,38 @@ public class MainActivity extends Activity {
         FrameLayout panel = new FrameLayout(this);
         panel.setBackgroundColor(Color.WHITE);
 
-        android.widget.LinearLayout content = new android.widget.LinearLayout(this);
-        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER);
-        content.setPadding(40, 40, 40, 40);
+        content.setPadding(48, 48, 48, 48);
 
         TextView title = new TextView(this);
         title.setText("Unable to connect");
-        title.setTextColor(Color.rgb(35, 35, 45));
+        title.setTextColor(Color.rgb(29, 35, 48));
         title.setTextSize(22);
         title.setGravity(Gravity.CENTER);
 
         TextView message = new TextView(this);
         message.setText("Please check your internet connection and try again.");
-        message.setTextColor(Color.DKGRAY);
-        message.setTextSize(16);
+        message.setTextColor(Color.rgb(102, 112, 133));
+        message.setTextSize(15);
         message.setGravity(Gravity.CENTER);
-        message.setPadding(0, 16, 0, 24);
+        message.setPadding(0, 16, 0, 28);
+
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(COLOR_MAROON);
+        btnBg.setCornerRadius(24f);
 
         Button retry = new Button(this);
         retry.setText("Retry");
-        retry.setOnClickListener(v -> loadHome());
+        retry.setTextColor(Color.WHITE);
+        retry.setAllCaps(false);
+        retry.setBackground(btnBg);
+        retry.setPadding(64, 24, 64, 24);
+        retry.setOnClickListener(v -> {
+            if (webView != null) webView.clearCache(true);
+            loadHome();
+        });
 
         content.addView(title);
         content.addView(message);
@@ -176,12 +292,12 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
         errorView = panel;
-        root.addView(errorView);
+        contentFrame.addView(errorView);
     }
 
     private void hideError() {
         if (errorView != null) {
-            root.removeView(errorView);
+            contentFrame.removeView(errorView);
             errorView = null;
         }
     }
