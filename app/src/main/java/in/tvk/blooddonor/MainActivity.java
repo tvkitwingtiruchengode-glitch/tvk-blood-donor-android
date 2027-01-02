@@ -1,7 +1,9 @@
 package in.tvk.blooddonor;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
@@ -24,8 +26,10 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.util.HashMap;
 import java.util.Map;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL =
@@ -33,6 +37,7 @@ public class MainActivity extends Activity {
     private static final int COLOR_STATUS_BAR = Color.parseColor("#5E0014");
     private static final int COLOR_MAROON = Color.parseColor("#8A0420");
     private static final int COLOR_BG = Color.parseColor("#F4F5F7");
+    private static final int REQ_POST_NOTIFICATIONS = 1001;
 
     private LinearLayout root;
     private View statusBarSpacer;
@@ -40,10 +45,15 @@ public class MainActivity extends Activity {
     private FrameLayout contentFrame;
     private WebView webView;
     private View errorView;
+    private String cachedFcmToken;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        TvkMessagingService.ensureNotificationChannel(this);
+        requestNotificationPermissionIfNeeded();
+        fetchAndSyncFcmToken();
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -87,6 +97,44 @@ public class MainActivity extends Activity {
             webView.clearCache(true);
             loadHome();
         }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(
+                    new String[]{ Manifest.permission.POST_NOTIFICATIONS },
+                    REQ_POST_NOTIFICATIONS
+                );
+            }
+        }
+    }
+
+    private void fetchAndSyncFcmToken() {
+        try {
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (!task.isSuccessful() || task.getResult() == null) return;
+                cachedFcmToken = task.getResult();
+                TvkMessagingService.saveTokenToSupabase(cachedFcmToken);
+                forwardTokenToWebView();
+            });
+        } catch (Exception ignored) {
+            // Keep app usable even if Play Services is unavailable.
+        }
+    }
+
+    private void forwardTokenToWebView() {
+        if (webView == null || cachedFcmToken == null || cachedFcmToken.isEmpty()) return;
+        String jsArg = JSONObject.quote(cachedFcmToken);
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                    "if (window.registerAndroidPushToken) window.registerAndroidPushToken(" + jsArg + ");",
+                    null
+                );
+            }
+        });
     }
 
     private void configureSystemBars() {
@@ -182,6 +230,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 hideError();
+                forwardTokenToWebView();
             }
 
             @Override
