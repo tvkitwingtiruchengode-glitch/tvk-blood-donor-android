@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "552671422496",
+    "project_id": "tvk-blood-donor",
+    "storage_bucket": "tvk-blood-donor.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:552671422496:android:3ba0104e9e51307879f445",
+        "android_client_info": {
+          "package_name": "in.tvk.blooddonor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBkGzxy_VVzNW1SnJMVDfftILPFxSCOMIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:552671422496:android:47b8811d90076d0a79f445",
+        "android_client_info": {
+          "package_name": "in.tvk.blooddonor.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBkGzxy_VVzNW1SnJMVDfftILPFxSCOMIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
